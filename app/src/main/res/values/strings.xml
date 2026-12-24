@@ -1,0 +1,73 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Planetarium</string>
+    <string name="sky_description">Map of the sky. Drag to look around, pinch to zoom, tap an object for details.</string>
+
+    <string name="layers">Show in the sky</string>
+    <string name="layer_constellations">Constellation lines</string>
+    <string name="layer_labels">Names</string>
+    <string name="layer_milky_way">Milky Way</string>
+    <string name="layer_deep_sky">Galaxies, nebulae and clusters</string>
+    <string name="layer_ground">Ground</string>
+    <string name="layer_grid">Altitude and azimuth grid</string>
+    <string name="layer_night">Red night-vision screen</string>
+
+    <string name="follow_on">Following the phone. Tap to look around by hand.</string>
+    <string name="follow_off">Follow the phone\'s movement</string>
+    <string name="zoom_in">Zoom in</string>
+    <string name="zoom_out">Zoom out</string>
+    <string name="no_sensor">This device has no compass, so drag the sky to look around.</string>
+    <string name="calibrate">Compass is imprecise: move the phone in a figure of eight</string>
+
+    <string name="location">Location</string>
+    <string name="latitude_hint">Latitude (south is negative)</string>
+    <string name="longitude_hint">Longitude (west is negative)</string>
+    <string name="use_these">Use these</string>
+    <string name="use_current">Current location</string>
+    <string name="location_unavailable">Your location isn\'t available. Check that location is on, or enter it by hand.</string>
+    <string name="location_denied">Without location access the sky is shown for a saved place. You can enter yours by hand.</string>
+    <string name="location_invalid">Latitude must be between -90 and 90, longitude between -180 and 180.</string>
+    <string name="north">N</string>
+    <string name="south">S</string>
+    <string name="east">E</string>
+    <string name="west">W</string>
+    <string name="coordinates">%1$.2f° %2$s, %3$.2f° %4$s</string>
+    <string name="place_default">Greenwich (your location is unknown) · %1$s</string>
+    <string name="place_device">%1$s · %2$s</string>
+    <string name="place_manual">%1$s (entered) · %2$s</string>
+
+    <string name="direction">Looking %1$s %2$d° · altitude %3$d° · field %4$.1f°</string>
+    <string name="star">Star</string>
+    <string name="magnitude">Magnitude %1$.1f</string>
+    <string name="position">Altitude %1$.1f°, azimuth %2$.1f° (%3$s)</string>
+    <string name="below_horizon">below the horizon</string>
+    <string name="equatorial">RA %1$.2f h, Dec %2$.2f° (J2000)</string>
+    <string name="distance_km">%1$,.0f km away</string>
+    <string name="distance_au">%1$.2f au away</string>
+    <string name="illuminated">%1$d%% lit</string>
+
+    <!-- Same order as the Body enum -->
+    <string-array name="bodies">
+        <item>Sun</item>
+        <item>Moon</item>
+        <item>Mercury</item>
+        <item>Venus</item>
+        <item>Mars</item>
+        <item>Jupiter</item>
+        <item>Saturn</item>
+        <item>Uranus</item>
+        <item>Neptune</item>
+    </string-array>
+
+    <!-- Clockwise from north in steps of 45 degrees -->
+    <string-array name="compass">
+        <item>N</item>
+        <item>NE</item>
+        <item>E</item>
+        <item>SE</item>
+        <item>S</item>
+        <item>SW</item>
+        <item>W</item>
+        <item>NW</item>
+    </string-array>
+</resources>
