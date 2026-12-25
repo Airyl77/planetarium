@@ -1,0 +1,17 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- The Plough above a horizon -->
+    <path
+        android:pathData="M30,40L42,37L51,43L60,48L62,59L78,58L77,46L60,48"
+        android:strokeWidth="1.5"
+        android:strokeColor="#6F9BE0" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M27.4,40a2.6,2.6 0,1 0,5.2 0a2.6,2.6 0,1 0,-5.2 0zM39.4,37a2.6,2.6 0,1 0,5.2 0a2.6,2.6 0,1 0,-5.2 0zM48.2,43a2.8,2.8 0,1 0,5.6 0a2.8,2.8 0,1 0,-5.6 0zM58.2,48a1.8,1.8 0,1 0,3.6 0a1.8,1.8 0,1 0,-3.6 0zM59.6,59a2.4,2.4 0,1 0,4.8 0a2.4,2.4 0,1 0,-4.8 0zM75.6,58a2.4,2.4 0,1 0,4.8 0a2.4,2.4 0,1 0,-4.8 0zM74,46a3,3 0,1 0,6 0a3,3 0,1 0,-6 0z" />
+    <path
+        android:fillColor="#FFB35C"
+        android:pathData="M0,78Q54,62 108,78L108,81Q54,65 0,81z" />
+</vector>
