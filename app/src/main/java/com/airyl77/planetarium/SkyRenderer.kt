@@ -35,6 +35,7 @@ sealed interface Target {
     data class Star(val index: Int) : Target
     data class DeepSky(val item: DeepSkyObject) : Target
     data class SolarSystem(val body: Body) : Target
+    data class Constellation(val label: Label) : Target
 }
 
 /** The sky at one moment for one place. */
@@ -124,7 +125,7 @@ class SkyRenderer(private val resources: Resources, private val catalog: SkyCata
         }
         if (Layer.CONSTELLATIONS in layers) drawConstellationLines(canvas)
         drawStars(canvas, camera)
-        if (Layer.DEEP_SKY in layers) drawDeepSky(canvas, camera)
+        drawDeepSky(canvas, camera, (selected as? Target.DeepSky)?.item)
         drawBodies(canvas, camera, moment)
         if (Layer.LABELS in layers) {
             drawStarLabels(canvas, camera)
@@ -293,14 +294,17 @@ class SkyRenderer(private val resources: Resources, private val catalog: SkyCata
 
     private fun deepSkyLimit(camera: SkyCamera) = limitingMagnitude(camera) + 0.3f
 
-    private fun drawDeepSky(canvas: Canvas, camera: SkyCamera) {
+    /** The [selected] object is drawn even when it is too faint for this field of view or the layer is off. */
+    private fun drawDeepSky(canvas: Canvas, camera: SkyCamera, selected: DeepSkyObject?) {
+        val layerOn = Layer.DEEP_SKY in layers
         val limit = deepSkyLimit(camera)
         text.textSize = 11 * dp
         text.color = DEEP_SKY
         stroke.color = DEEP_SKY
         stroke.strokeWidth = 1.2f * dp
         for (d in catalog.deepSky) {
-            if (d.magnitude > limit || !project(d.direction) || !onScreen(0f)) continue
+            if (d.id != selected?.id && (!layerOn || d.magnitude > limit)) continue
+            if (!project(d.direction) || !onScreen(0f)) continue
             canvas.drawCircle(px, py, 5 * dp, stroke)
             if (Layer.LABELS in layers && camera.fovDeg < 60) {
                 val label = if (camera.fovDeg < 25) d.commonName.ifEmpty { d.id } else d.id
@@ -428,19 +432,46 @@ class SkyRenderer(private val resources: Resources, private val catalog: SkyCata
             Vec3(s[i].toDouble(), s[i + 1].toDouble(), s[i + 2].toDouble())
         }
         is Target.DeepSky -> target.item.direction
+        is Target.Constellation -> target.label.direction
         is Target.SolarSystem -> moment.bodies.first { it.body == target.body }.direction
     }
 
     private fun drawSelection(canvas: Canvas, camera: SkyCamera, moment: SkyMoment, target: Target) {
-        if (!project(direction(target, moment))) return
+        stroke.color = SELECTION
+        stroke.strokeWidth = 2 * dp
+        val direction = direction(target, moment)
+        if (!project(direction) || !onScreen(0f)) return drawPointer(canvas, camera, moment.toWorld * direction)
         val r = when (target) {
             is Target.Star -> starRadius(catalog.starMagnitude[target.index], limitingMagnitude(camera))
             is Target.DeepSky -> 5 * dp
+            is Target.Constellation -> 40 * dp
             is Target.SolarSystem -> bodyRadius(moment.bodies.first { it.body == target.body })
         }
-        stroke.color = SELECTION
-        stroke.strokeWidth = 2 * dp
         canvas.drawCircle(px, py, r + 8 * dp, stroke)
+    }
+
+    /** An arrow around the middle of the screen showing which way to turn to reach something out of view. */
+    private fun drawPointer(canvas: Canvas, camera: SkyCamera, world: Vec3) {
+        val angle = atan2(-(world dot camera.up), world dot camera.right) / DEG
+        canvas.save()
+        canvas.translate(cx, cy)
+        canvas.rotate(angle.toFloat())
+        val tip = min(width, height) * 0.36f
+        canvas.drawLine(tip - 36 * dp, 0f, tip, 0f, stroke)
+        canvas.drawLine(tip - 11 * dp, -9 * dp, tip, 0f, stroke)
+        canvas.drawLine(tip - 11 * dp, 9 * dp, tip, 0f, stroke)
+        canvas.restore()
+    }
+
+    /** The widest field of view, in degrees, at which [target] is drawn. */
+    fun widestFieldFor(target: Target, moment: SkyMoment): Double {
+        val limit = when (target) {
+            is Target.Star -> catalog.starMagnitude[target.index] + 0.5
+            is Target.DeepSky -> target.item.magnitude
+            is Target.SolarSystem -> moment.bodies.first { it.body == target.body }.magnitude - 0.8
+            is Target.Constellation -> return SkyCamera.MAX_FOV
+        }
+        return (SkyCamera.MAX_FOV / Math.pow(10.0, (limit - 4.8) / 2.9)).coerceIn(5.0, SkyCamera.MAX_FOV)
     }
 
     /** The object nearest to a tap, favouring bright ones; null when nothing drawn is close. */

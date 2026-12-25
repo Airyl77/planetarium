@@ -11,6 +11,8 @@ import android.view.MotionEvent.PointerCoords
 import android.view.MotionEvent.PointerProperties
 import android.view.View
 import android.view.ViewGroup
+import android.widget.EditText
+import android.widget.ListView
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -22,6 +24,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import org.robolectric.shadows.ShadowDialog
 import java.io.File
 
 /** Runs the real activity and draws it; pictures end up in app/build/screenshots. */
@@ -138,6 +141,97 @@ class MainActivityTest {
         repeat(200) { sky.draw(canvas); Thread.sleep(2) }
         assertEquals(250.0, sky.camera.azimuth / DEG, 0.5)
         assertEquals(50.0, sky.camera.altitude / DEG, 0.5)
+    }
+
+    private fun settle() {
+        val canvas = Canvas(Bitmap.createBitmap(10, 10, Bitmap.Config.ARGB_8888))
+        repeat(200) { sky.draw(canvas); Thread.sleep(10) }
+    }
+
+    @Test
+    fun searchFindsThingsByName() {
+        val search = SkySearch(
+            SkyCatalog.load(activity.assets),
+            activity.resources.getStringArray(R.array.bodies).toList(),
+            SkySearch.Kinds("body", "constellation", "star"),
+        )
+        fun first(query: String) = search.find(query).first()
+        assertEquals(Target.SolarSystem(Body.JUPITER), first("jup").target)
+        assertEquals("Vega", first(" VEGA ").name)
+        assertEquals("Vega", first("alpha lyr").name)
+        assertEquals("Vega", first("α Lyr").name)
+        assertEquals("Vega", first("HIP 91262").name)
+        assertTrue(first("orion").target is Target.Constellation)
+        assertTrue(first("bootes").target is Target.Constellation)
+        assertTrue(search.find("major").any { it.name == "Ursa Major" })
+        assertEquals("M31", (first("m31").target as Target.DeepSky).item.id)
+        assertTrue(search.find("qqqq").isEmpty())
+        assertEquals(Body.entries.size + 89, search.find("").size)
+    }
+
+    @Test
+    fun choosingASearchResultTurnsTheViewToIt() {
+        look(10.0, 10.0, 75.0)
+        sky.following = true
+        val button = ArrayList<View>()
+        activity.window.decorView.findViewsWithText(button, "Search", View.FIND_VIEWS_WITH_CONTENT_DESCRIPTION)
+        button.single().performClick()
+        shadowOf(Looper.getMainLooper()).idle()
+        val dialog = ShadowDialog.getLatestDialog()
+        dialog.findViewById<EditText>(R.id.search_input).setText("neptune")
+        val list = dialog.findViewById<ListView>(R.id.search_results)
+        assertEquals(1, list.count)
+        list.performItemClick(list, 0, 0)
+        assertFalse(dialog.isShowing)
+        assertFalse(sky.following)
+        settle()
+        // In the middle of the screen, and zoomed in enough to be drawn
+        val picked = sky.renderer.pick(sky.width / 2f, sky.height / 2f, sky.camera, sky.moment())
+        assertEquals(Target.SolarSystem(Body.NEPTUNE), picked)
+        screenshot("search_neptune")
+
+        val orion = SkyCatalog.load(activity.assets).constellations.first { it.name == "Orion" }
+        sky.show(Target.Constellation(orion))
+        settle()
+        screenshot("search_orion")
+        look(sky.camera.azimuth / DEG - 120, 30.0, 60.0)
+        screenshot("search_pointer")
+    }
+
+    @Test
+    fun faintDeepSkyObjectsAreDrawnWhenChosen() {
+        val m57 = SkyCatalog.load(activity.assets).deepSky.first { it.id == "M57" }
+        for (layers in listOf(setOf(Layer.DEEP_SKY), emptySet())) {
+            sky.renderer.layers = layers
+            sky.show(Target.DeepSky(m57))
+            settle()
+            val bitmap = screenshot("search_m57")
+            // The green symbol has a radius of 5dp, inside the yellow selection ring
+            val reach = (8 * activity.resources.displayMetrics.density).toInt()
+            val symbol = (-reach..reach).any { dx ->
+                val c = bitmap.getPixel(sky.width / 2 + dx, sky.height / 2)
+                Color.green(c) > 120 && Color.green(c) > Color.red(c) + 40
+            }
+            assertTrue("M57 is not drawn with layers $layers", symbol)
+        }
+    }
+
+    @Test
+    @Config(qualifiers = "w320dp-h568dp-xhdpi")
+    fun buttonsFitOnANarrowScreen() {
+        shadowOf(Looper.getMainLooper()).idle()
+        screenshot("narrow")
+        val row = activity.window.decorView.let { root ->
+            ArrayList<View>().also {
+                root.findViewsWithText(it, "Search", View.FIND_VIEWS_WITH_CONTENT_DESCRIPTION)
+            }.single().parent as ViewGroup
+        }
+        for (i in 0 until row.childCount) {
+            val button = row.getChildAt(i)
+            val size = 48 * activity.resources.displayMetrics.density
+            assertTrue("button $i is clipped", button.left >= 0 && button.right <= row.width)
+            assertTrue("button $i is too small to touch", button.width >= size && button.height >= size)
+        }
     }
 
     @Test

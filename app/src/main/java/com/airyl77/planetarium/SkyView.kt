@@ -40,6 +40,7 @@ class SkyView(context: Context, catalog: SkyCatalog) : View(context) {
             sensorForward = null
             flingX = 0.0
             flingY = 0.0
+            goal = null
             onFollowChanged(value)
             invalidate()
         }
@@ -51,6 +52,9 @@ class SkyView(context: Context, catalog: SkyCatalog) : View(context) {
     private var flingX = 0.0
     private var flingY = 0.0
     private var zoomTarget = 0.0
+
+    /** World direction the view is turning to by itself. */
+    private var goal: Vec3? = null
     private var lastFrame = 0L
     private var pinched = false
 
@@ -80,6 +84,19 @@ class SkyView(context: Context, catalog: SkyCatalog) : View(context) {
     fun zoomBy(factor: Double) {
         val from = if (zoomTarget > 0) zoomTarget else camera.fovDeg
         zoomTarget = (from / factor).coerceIn(SkyCamera.MIN_FOV, SkyCamera.MAX_FOV)
+        postInvalidateOnAnimation()
+    }
+
+    /** Selects [target] and turns the view to it, with a field of view in which it can be seen. */
+    fun show(target: Target) {
+        following = false
+        selected = target
+        val moment = moment()
+        flingX = 0.0
+        flingY = 0.0
+        goal = moment.toWorld * renderer.direction(target, moment)
+        val comfortable = if (target is Target.Constellation) 60.0 else camera.fovDeg.coerceIn(20.0, 75.0)
+        zoomTarget = min(comfortable, renderer.widestFieldFor(target, moment))
         postInvalidateOnAnimation()
     }
 
@@ -120,6 +137,10 @@ class SkyView(context: Context, catalog: SkyCatalog) : View(context) {
             }
         } else {
             if (camera.level(dt)) moving = true
+            goal?.let {
+                camera.turnTowards(it, 1 - exp(-dt / 0.2))
+                if ((camera.forward - it).length * camera.focal > 0.5) moving = true else goal = null
+            }
             if (hypot(flingX, flingY) > 10) {
                 camera.drag(flingX * dt, flingY * dt)
                 val decay = exp(-dt / 0.35)
@@ -133,6 +154,7 @@ class SkyView(context: Context, catalog: SkyCatalog) : View(context) {
 
     private val gestures = GestureDetector(context, object : GestureDetector.SimpleOnGestureListener() {
         override fun onDown(e: MotionEvent): Boolean {
+            goal = null
             flingX = 0.0
             flingY = 0.0
             return true

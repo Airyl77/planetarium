@@ -9,19 +9,26 @@ import android.graphics.ColorMatrix
 import android.graphics.ColorMatrixColorFilter
 import android.graphics.Paint
 import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.InsetDrawable
 import android.os.Bundle
+import android.text.Editable
 import android.text.InputType
+import android.text.TextWatcher
 import android.text.format.DateFormat
 import android.view.Gravity
 import android.view.View
+import android.view.ViewGroup
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
 import android.view.WindowInsets
 import android.view.WindowManager
+import android.view.inputmethod.EditorInfo
+import android.widget.ArrayAdapter
 import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.ImageButton
 import android.widget.LinearLayout
+import android.widget.ListView
 import android.widget.TextView
 import android.widget.Toast
 import java.util.Date
@@ -230,6 +237,81 @@ class MainActivity : Activity() {
             .show()
     }
 
+    // ---- Search ----
+
+    private val search by lazy {
+        SkySearch(
+            catalog,
+            resources.getStringArray(R.array.bodies).toList(),
+            SkySearch.Kinds(getString(R.string.solar_system), getString(R.string.constellation), getString(R.string.star)),
+        )
+    }
+
+    private fun showSearchDialog() {
+        val results = object : ArrayAdapter<SearchResult>(this, android.R.layout.simple_list_item_2, android.R.id.text1) {
+            override fun getView(position: Int, convertView: View?, parent: ViewGroup): View =
+                super.getView(position, convertView, parent).also {
+                    val result = getItem(position)!!
+                    it.findViewById<TextView>(android.R.id.text1).text = result.name
+                    it.findViewById<TextView>(android.R.id.text2).text = result.detail
+                }
+        }
+        results.addAll(search.find(""))
+        val input = EditText(this).apply {
+            id = R.id.search_input
+            setHint(R.string.search_hint)
+            isSingleLine = true
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
+            imeOptions = EditorInfo.IME_ACTION_SEARCH
+        }
+        val nothing = TextView(this).apply {
+            setText(R.string.search_nothing)
+            setPadding(px(4), px(16), 0, px(16))
+        }
+        val list = ListView(this).apply {
+            id = R.id.search_results
+            adapter = results
+            emptyView = nothing
+        }
+        val content = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(px(20), px(16), px(20), 0)
+            addView(input)
+            addView(nothing)
+            addView(list, LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f))
+        }
+        val dialog = AlertDialog.Builder(this)
+            .setView(content)
+            .setNegativeButton(android.R.string.cancel, null)
+            .create()
+
+        fun choose(position: Int) {
+            if (position >= results.count) return
+            dialog.dismiss()
+            sky.show(results.getItem(position)!!.target)
+            showInfo()
+        }
+        list.setOnItemClickListener { _, _, position, _ -> choose(position) }
+        input.setOnEditorActionListener { _, _, _ ->
+            choose(0)
+            true
+        }
+        input.addTextChangedListener(object : TextWatcher {
+            override fun beforeTextChanged(s: CharSequence, start: Int, count: Int, after: Int) = Unit
+            override fun onTextChanged(s: CharSequence, start: Int, before: Int, count: Int) = Unit
+            override fun afterTextChanged(s: Editable) {
+                results.clear()
+                results.addAll(search.find(s.toString()))
+                list.setSelection(0)
+            }
+        })
+        dialog.window!!.setSoftInputMode(
+            WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE or WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE,
+        )
+        dialog.show()
+        input.requestFocus()
+    }
+
     // ---- Text ----
 
     private fun showPlace() {
@@ -269,7 +351,7 @@ class MainActivity : Activity() {
         val direction = sky.renderer.direction(target, moment)
         val title: String
         val detail: String
-        val magnitude: Double
+        val magnitude: Double?
         when (target) {
             is Target.Star -> {
                 title = catalog.starLabel(target.index)
@@ -285,6 +367,11 @@ class MainActivity : Activity() {
                 detail = listOf(target.item.type, target.item.id).joinToString(" · ")
                 magnitude = target.item.magnitude
             }
+            is Target.Constellation -> {
+                title = target.label.name
+                detail = getString(R.string.constellation)
+                magnitude = null
+            }
             is Target.SolarSystem -> {
                 val b = moment.bodies.first { it.body == target.body }
                 title = resources.getStringArray(R.array.bodies)[target.body.ordinal]
@@ -297,10 +384,10 @@ class MainActivity : Activity() {
         }
         val world = moment.toWorld * direction
         val azimuth = Astronomy.azimuthDeg(world)
-        val lines = listOf(
+        val lines = listOfNotNull(
             title,
             detail,
-            getString(R.string.magnitude, magnitude),
+            magnitude?.let { getString(R.string.magnitude, it) },
             getString(R.string.position, world.latitudeDeg, azimuth, compassName(azimuth)) +
                 if (world.z < 0) " · ${getString(R.string.below_horizon)}" else "",
             getString(R.string.equatorial, direction.longitudeDeg / 15, direction.latitudeDeg),
@@ -329,9 +416,10 @@ class MainActivity : Activity() {
     private fun button(icon: Int, description: Int, action: () -> Unit) = ImageButton(this).apply {
         setImageResource(icon)
         contentDescription = getString(description)
-        background = panel(26)
+        // The gap between buttons is part of their 48dp touch area, so six of them fit on a 320dp screen
+        background = InsetDrawable(panel(24), px(3))
         setOnClickListener { action() }
-        layoutParams = LinearLayout.LayoutParams(px(52), px(52)).apply { setMargins(px(5), 0, px(5), 0) }
+        layoutParams = LinearLayout.LayoutParams(px(48), px(48))
     }
 
     private fun buildLayout(): View {
@@ -350,6 +438,7 @@ class MainActivity : Activity() {
         val buttons = LinearLayout(this).apply {
             gravity = Gravity.CENTER
             addView(followButton)
+            addView(button(R.drawable.ic_search, R.string.search, ::showSearchDialog))
             addView(button(R.drawable.ic_zoom_out, R.string.zoom_out) { sky.zoomBy(1 / 1.6) })
             addView(button(R.drawable.ic_zoom_in, R.string.zoom_in) { sky.zoomBy(1.6) })
             addView(button(R.drawable.ic_layers, R.string.layers, ::showLayersDialog))

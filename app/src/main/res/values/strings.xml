@@ -19,6 +19,12 @@
     <string name="no_sensor">This device has no compass, so drag the sky to look around.</string>
     <string name="calibrate">Compass is imprecise: move the phone in a figure of eight</string>
 
+    <string name="search">Search</string>
+    <string name="search_hint">Planet, star or constellation</string>
+    <string name="search_nothing">Nothing found</string>
+    <string name="solar_system">Solar System</string>
+    <string name="constellation">Constellation</string>
+
     <string name="location">Location</string>
     <string name="latitude_hint">Latitude (south is negative)</string>
     <string name="longitude_hint">Longitude (west is negative)</string>
