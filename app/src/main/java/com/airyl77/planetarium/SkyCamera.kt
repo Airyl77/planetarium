@@ -87,6 +87,13 @@ class SkyCamera {
         look(az, asin(f.z.coerceIn(-1.0, 1.0)), atan2(r dot (level cross f), r dot level))
     }
 
+    /** Turns [fraction] of the way to a direction along the horizon and up or down, the way one turns one's head. */
+    fun turnTowards(direction: Vec3, fraction: Double) {
+        val turn = normalizeDegrees((atan2(direction.x, direction.y) - azimuth) / DEG + 180) - 180
+        val climb = asin(direction.z.coerceIn(-1.0, 1.0)) - altitude
+        look(azimuth + turn * DEG * fraction, altitude + climb * fraction, roll)
+    }
+
     /** Moves the sky by a finger movement in screen pixels. */
     fun drag(dx: Double, dy: Double) {
         val sx = -dx / focal
