@@ -125,7 +125,7 @@ class SkyRenderer(private val resources: Resources, private val catalog: SkyCata
         }
         if (Layer.CONSTELLATIONS in layers) drawConstellationLines(canvas)
         drawStars(canvas, camera)
-        if (Layer.DEEP_SKY in layers) drawDeepSky(canvas, camera)
+        drawDeepSky(canvas, camera, (selected as? Target.DeepSky)?.item)
         drawBodies(canvas, camera, moment)
         if (Layer.LABELS in layers) {
             drawStarLabels(canvas, camera)
@@ -294,14 +294,17 @@ class SkyRenderer(private val resources: Resources, private val catalog: SkyCata
 
     private fun deepSkyLimit(camera: SkyCamera) = limitingMagnitude(camera) + 0.3f
 
-    private fun drawDeepSky(canvas: Canvas, camera: SkyCamera) {
+    /** The [selected] object is drawn even when it is too faint for this field of view or the layer is off. */
+    private fun drawDeepSky(canvas: Canvas, camera: SkyCamera, selected: DeepSkyObject?) {
+        val layerOn = Layer.DEEP_SKY in layers
         val limit = deepSkyLimit(camera)
         text.textSize = 11 * dp
         text.color = DEEP_SKY
         stroke.color = DEEP_SKY
         stroke.strokeWidth = 1.2f * dp
         for (d in catalog.deepSky) {
-            if (d.magnitude > limit || !project(d.direction) || !onScreen(0f)) continue
+            if (d.id != selected?.id && (!layerOn || d.magnitude > limit)) continue
+            if (!project(d.direction) || !onScreen(0f)) continue
             canvas.drawCircle(px, py, 5 * dp, stroke)
             if (Layer.LABELS in layers && camera.fovDeg < 60) {
                 val label = if (camera.fovDeg < 25) d.commonName.ifEmpty { d.id } else d.id

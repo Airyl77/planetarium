@@ -9,6 +9,7 @@ import android.graphics.ColorMatrix
 import android.graphics.ColorMatrixColorFilter
 import android.graphics.Paint
 import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.InsetDrawable
 import android.os.Bundle
 import android.text.Editable
 import android.text.InputType
@@ -415,9 +416,10 @@ class MainActivity : Activity() {
     private fun button(icon: Int, description: Int, action: () -> Unit) = ImageButton(this).apply {
         setImageResource(icon)
         contentDescription = getString(description)
-        background = panel(26)
+        // The gap between buttons is part of their 48dp touch area, so six of them fit on a 320dp screen
+        background = InsetDrawable(panel(24), px(3))
         setOnClickListener { action() }
-        layoutParams = LinearLayout.LayoutParams(px(48), px(48)).apply { setMargins(px(4), 0, px(4), 0) }
+        layoutParams = LinearLayout.LayoutParams(px(48), px(48))
     }
 
     private fun buildLayout(): View {

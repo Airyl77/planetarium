@@ -199,6 +199,42 @@ class MainActivityTest {
     }
 
     @Test
+    fun faintDeepSkyObjectsAreDrawnWhenChosen() {
+        val m57 = SkyCatalog.load(activity.assets).deepSky.first { it.id == "M57" }
+        for (layers in listOf(setOf(Layer.DEEP_SKY), emptySet())) {
+            sky.renderer.layers = layers
+            sky.show(Target.DeepSky(m57))
+            settle()
+            val bitmap = screenshot("search_m57")
+            // The green symbol has a radius of 5dp, inside the yellow selection ring
+            val reach = (8 * activity.resources.displayMetrics.density).toInt()
+            val symbol = (-reach..reach).any { dx ->
+                val c = bitmap.getPixel(sky.width / 2 + dx, sky.height / 2)
+                Color.green(c) > 120 && Color.green(c) > Color.red(c) + 40
+            }
+            assertTrue("M57 is not drawn with layers $layers", symbol)
+        }
+    }
+
+    @Test
+    @Config(qualifiers = "w320dp-h568dp-xhdpi")
+    fun buttonsFitOnANarrowScreen() {
+        shadowOf(Looper.getMainLooper()).idle()
+        screenshot("narrow")
+        val row = activity.window.decorView.let { root ->
+            ArrayList<View>().also {
+                root.findViewsWithText(it, "Search", View.FIND_VIEWS_WITH_CONTENT_DESCRIPTION)
+            }.single().parent as ViewGroup
+        }
+        for (i in 0 until row.childCount) {
+            val button = row.getChildAt(i)
+            val size = 48 * activity.resources.displayMetrics.density
+            assertTrue("button $i is clipped", button.left >= 0 && button.right <= row.width)
+            assertTrue("button $i is too small to touch", button.width >= size && button.height >= size)
+        }
+    }
+
+    @Test
     fun starNamesAreLoaded() {
         val catalog = SkyCatalog.load(activity.assets)
         assertEquals("Sirius", catalog.starName[0])
